@@ -14,11 +14,11 @@ func NewConfig() *Config {
 			{Name: "system-prompt", Enabled: true, Config: SystemPromptConfig{Prompt: "You are a helpful assistant."}},
 		},
 		Logger: LoggerConfig{
-			Level:           "info",
+			Level:           "debug",
 			Directory:       "logs",
 			TimestampFormat: "2006-01-02 15:04:05",
 			Format:          "json",
-			EnableConsole:   false,
+			EnableConsole:   true,
 			EnableFile:      true,
 		},
 	}

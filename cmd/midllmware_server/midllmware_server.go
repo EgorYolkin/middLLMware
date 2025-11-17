@@ -14,19 +14,6 @@ import (
 func main() {
 	cfg := config.NewConfig()
 
-	fmt.Println(cfg)
-
-	cfgLoader := config.NewConfigLoader()
-	cfgLoader.Watch(func(cfg *config.Config) {
-		cfg = cfg
-	})
-
-	app, err := di.NewApp(cfg)
-	if err != nil {
-		log.Fatal(err)
-	}
-	fiberApp := fiber.New()
-
 	loggerConfig := logger.LoggerConfig{
 		Level:           cfg.Logger.Level,
 		Directory:       cfg.Logger.Directory,
@@ -35,18 +22,30 @@ func main() {
 		EnableConsole:   cfg.Logger.EnableConsole,
 		EnableFile:      cfg.Logger.EnableFile,
 	}
-	logger := logger.NewLogger(loggerConfig)
-	logger.Info("Logger initialized")
+	logger.InitLogger(loggerConfig)
+	logger.Log.Info("Logger initialized")
 
-	logger.Info("Starting server...")
+	cfgLoader := config.NewConfigLoader()
+	cfgLoader.Watch(func(newCfg *config.Config) {
+		// TODO: implement config hot-reload
+		_ = newCfg
+	})
 
-	logger.Info("Registering middlewares")
+	app, err := di.NewApp(cfg)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fiberApp := fiber.New()
+
+	logger.Log.Info("Starting server...")
+
+	logger.Log.Info("Registering middlewares")
 	registerMiddleware(fiberApp)
-	logger.Info("Middleware registered")
+	logger.Log.Info("Middleware registered")
 
-	logger.Info("Registering routes")
+	logger.Log.Info("Registering routes")
 	registerRoutes(fiberApp, app.Handlers)
-	logger.Info("Routes registered")
+	logger.Log.Info("Routes registered")
 
 	addrStr := fmt.Sprintf(":%d", cfg.Server.Port)
 
@@ -59,7 +58,16 @@ func registerMiddleware(app *fiber.App) {
 	app.Use(requestidmiddleware.RequestIDMiddleware())
 }
 
-func registerRoutes(app *fiber.App, handlers di.Handlers) {
+func registerRoutes(
+	app *fiber.App,
+	handlers di.Handlers,
+) {
 	app.Get("/status", handlers.StatusHandler.GetStatus)
-	app.Get("/ollama/status", handlers.OllamaHandler.GetOllamaStatus)
+
+	app.Get("/health", handlers.OllamaHandler.GetHealth)
+	app.Get("/models", handlers.OllamaHandler.GetModels)
+
+	// Ollama API compatible endpoints
+	app.Post("/api/chat", handlers.OllamaHandler.HandleChat)
+	app.All("/api/*", handlers.OllamaHandler.HandleProxy)
 }
